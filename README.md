@@ -1,5 +1,7 @@
 # Deep Station
 
+[![CI](https://github.com/Artemkub/deep-station/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/Artemkub/deep-station/actions/workflows/ci.yml)
+
 Многопользовательский симулятор управления аварийной подводной исследовательской станцией.
 
 Несколько игроков подключаются к общему серверу и вместе управляют системами станции: устраняют аварии, распределяют ресурсы и поддерживают жизнеобеспечение. Им помогает автономный ремонтный робот на Prolog.

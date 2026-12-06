@@ -1,0 +1,95 @@
+name: CI
+
+on:
+  push:
+    branches: [dev, stage, main]
+  pull_request:
+    branches: [dev, stage, main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  server:
+    name: Server (Clojure)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install Clojure CLI
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL -O https://github.com/clojure/brew-install/releases/latest/download/linux-install.sh
+          chmod +x linux-install.sh
+          sudo ./linux-install.sh
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.gitlibs
+          key: clj-${{ runner.os }}-${{ hashFiles('server/deps.edn') }}
+          restore-keys: clj-${{ runner.os }}-
+
+      - name: Lint
+        run: clojure -M:lint
+
+      - name: Test
+        run: clojure -M:test
+
+  client:
+    name: Client (ClojureScript)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: cljs-${{ runner.os }}-${{ hashFiles('client/shadow-cljs.edn') }}
+          restore-keys: cljs-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build
+        run: npx shadow-cljs release app
+
+  bot:
+    name: Bot (SWI-Prolog)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install SWI-Prolog
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y swi-prolog-nox
+          swipl --version
+
+      - name: Smoke run
+        run: swipl bot/main.pl
+
+      - name: Tests (plunit)
+        run: swipl -g run_tests -t halt bot/tests/test_main.pl
