@@ -4,10 +4,6 @@
 .lsp/
 .clj-kondo/.cache/
 target/
-# ClojureScript / Node
-node_modules/
-.shadow-cljs/
-client/public/js/
 # Prolog
 *.qlf
 # OS / IDE
