@@ -1,0 +1,18 @@
+# Clojure
+.cpcache/
+.nrepl-port
+.lsp/
+.clj-kondo/.cache/
+target/
+# ClojureScript / Node
+node_modules/
+.shadow-cljs/
+client/public/js/
+# Prolog
+*.qlf
+# OS / IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml
