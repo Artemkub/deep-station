@@ -4,6 +4,8 @@
   Правила такта — чистые функции над обычными данными:
   `(tick-state состояние rates)` → новое состояние. `step!` применяет такт к
   STM-состоянию одной транзакцией, `start!` запускает такты по таймеру."
+  (:require [deep-station.emergencies :as emergencies]
+            [deep-station.world :as world])
   (:import (java.util.concurrent Executors ScheduledExecutorService TimeUnit)))
 
 (defn- clamp [x]
@@ -96,37 +98,53 @@
   [r old new]
   (if (= old new) (ensure r) (ref-set r new)))
 
+(defn- roll-emergency
+  "После такта может случиться новая авария: она применяется к состоянию."
+  [state seed tick chance]
+  (if-let [emergency (emergencies/roll seed tick state chance)]
+    [(emergencies/apply-emergency state emergency) emergency]
+    [state nil]))
+
 (defn step!
-  "Выполняет один такт одной транзакцией, если игра идёт.
-  Возвращает новый номер такта или nil, если игра не в статусе :running."
+  "Выполняет один такт одной транзакцией, если игра идёт: развитие станции и,
+  возможно, новая авария. Возвращает `{:tick номер :emergencies [новые аварии]}`
+  или nil, если игра не в статусе :running."
   [world]
-  (let [rates (get-in world [:config :rates])]
+  (let [{:keys [rates simulation]} (:config world)]
     (dosync
      (let [clock (ensure (:clock world))]
        (when (= :running (:status clock))
-         (let [state {:rooms     (update-vals (:rooms world) deref)
+         (let [tick  (inc (:tick clock))
+               state {:rooms     (update-vals (:rooms world) deref)
                       :gates     (update-vals (:gates world) ensure)
                       :resources @(:resources world)}
-               new   (tick-state state rates)]
+               [new emergency] (roll-emergency (tick-state state rates)
+                                               (:seed simulation) tick
+                                               (:emergency-chance-per-tick rates))]
            (doseq [[id r] (:rooms world)]
              (write-if-changed! r (get-in state [:rooms id]) (get-in new [:rooms id])))
            (write-if-changed! (:resources world) (:resources state) (:resources new))
-           (:tick (alter (:clock world) update :tick inc))))))))
+           (alter (:clock world) assoc :tick tick)
+           {:tick        tick
+            :emergencies (if emergency
+                           (let [all (alter (:emergencies world) world/add-emergency emergency)]
+                             [(get all (reduce max (keys all)))])
+                           [])}))))))
 
 ;; Таймер
 
 (defn start!
   "Запускает такты каждые `:tick-interval-ms` из конфигурации (или `interval-ms`).
-  После каждого выполненного такта вызывает `(on-tick world tick)` — уже вне
-  транзакции, поэтому там можно рассылать события. Возвращает планировщик
-  для `stop!`."
+  После каждого выполненного такта вызывает `(on-tick world результат-step!)` —
+  уже вне транзакции, поэтому там можно рассылать события. Возвращает
+  планировщик для `stop!`."
   [world {:keys [interval-ms on-tick] :or {on-tick (fn [_ _])}}]
   (let [interval  (or interval-ms (get-in world [:config :simulation :tick-interval-ms]))
         scheduler (Executors/newSingleThreadScheduledExecutor)
         task      (fn []
                     (try
-                      (when-let [tick (step! world)]
-                        (on-tick world tick))
+                      (when-let [result (step! world)]
+                        (on-tick world result))
                       (catch Throwable e
                         (binding [*out* *err*]
                           (println "Ошибка такта симуляции:" (.getMessage e))))))]

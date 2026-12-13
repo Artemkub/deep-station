@@ -124,7 +124,7 @@
       (is (= 0 (get-in (world/snapshot w) [:rooms :laboratory :flooding]))))
     (testing "когда игра идёт, такт меняет состояние и номер"
       (world/set-status! w :running)
-      (is (= 1 (sim/step! w)))
+      (is (= 1 (:tick (sim/step! w))))
       (let [snap (world/snapshot w)]
         (is (= 1 (:tick snap)))
         (is (= 2 (get-in snap [:rooms :laboratory :flooding])) "4 прибыло, 2 ушло в коридор")))))
@@ -150,7 +150,7 @@
         third (promise)]
     (world/set-status! w :running)
     (let [scheduler (sim/start! w {:interval-ms 10
-                                   :on-tick (fn [_ tick] (when (= 3 tick) (deliver third tick)))})]
+                                   :on-tick (fn [_ {:keys [tick]}] (when (= 3 tick) (deliver third tick)))})]
       (is (= 3 (deref third 5000 :timeout)))
       (sim/stop! scheduler)
       (let [tick (:tick (world/snapshot w))]
