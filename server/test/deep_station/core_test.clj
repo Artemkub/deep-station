@@ -79,6 +79,31 @@
         (is (= "СОБЫТИЕ: Пётр отключился." (read-ln ivan))))
       (finally (close-all [ivan petr])))))
 
+(deftest chat-over-network-test
+  (let [ivan  (login "Иван")
+        petr  (login "Пётр")
+        robot (login "Робот")]
+    (try
+      ;; входы: Иван видит Петра и Робота, Пётр — Робота
+      (read-ln ivan) (read-ln ivan)
+      (read-ln petr)
+      (testing "«скажи всем …» доходит до всех, включая бота"
+        (send-ln ivan "скажи всем привет, коллеги")
+        (is (= "ЧАТ: Иван: привет, коллеги" (read-ln ivan)))
+        (is (= "ЧАТ: Иван: привет, коллеги" (read-ln petr)))
+        (is (= "ЧАТ: Иван: привет, коллеги" (read-ln robot))))
+      (testing "«скажи <имя> …» доходит только адресату"
+        (send-ln ivan "скажи Роботу проверь реактор")
+        (is (= "ЧАТ: Иван: проверь реактор" (read-ln ivan)))
+        (is (= "ЧАТ: Иван: проверь реактор" (read-ln robot)))
+        ;; Пётр не должен получить адресное сообщение: следующая строка — ответ на его команду
+        (send-ln petr "покажи ресурсы")
+        (is (str/starts-with? (read-ln petr) "РЕСУРСЫ:")))
+      (testing "неизвестный адресат — ошибка автору"
+        (send-ln ivan "скажи Незнакомцу привет")
+        (is (= "ОШИБКА: игрок Незнакомцу не найден." (read-ln ivan))))
+      (finally (close-all [ivan petr robot])))))
+
 (deftest tick-events-test
   (let [ivan (login "Иван")]
     (try

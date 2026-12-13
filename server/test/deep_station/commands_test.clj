@@ -170,6 +170,26 @@
       (is (= {:reply "ОШИБКА: энергию можно направить только на насос или жизнеобеспечение."}
              (exec state {:action :transfer-energy :amount 5 :target :generator :room nil}))))))
 
+;; Чат
+
+(deftest say-test
+  (let [state (-> (state-with :corridor)
+                  (assoc-in [:players "Пётр"] {:room :corridor :online? true}))]
+    (testing "«скажи всем …» — строка чата в ответе и событии для остальных"
+      (let [r (exec state {:action :say :to :all :text "привет, коллеги"})]
+        (is (= "ЧАТ: Иван: привет, коллеги" (:reply r)))
+        (is (= ["ЧАТ: Иван: привет, коллеги"] (:events r)))))
+    (testing "«скажи <имя> …» — адресное событие только этому игроку"
+      (let [r (exec state {:action :say :to "Петру" :text "проверь реактор"})]
+        (is (= "ЧАТ: Иван: проверь реактор" (:reply r)))
+        (is (= [{:line "ЧАТ: Иван: проверь реактор" :to "Пётр"}] (:events r)))))
+    (testing "неизвестный адресат — ошибка, состояние не меняется"
+      (is (= {:reply "ОШИБКА: игрок Незнакомцу не найден."}
+             (exec state {:action :say :to "Незнакомцу" :text "привет"}))))
+    (testing "имя в именительном падеже тоже находится"
+      (is (= [{:line "ЧАТ: Иван: привет" :to "Пётр"}]
+             (:events (exec state {:action :say :to "Пётр" :text "привет"})))))))
+
 ;; Через STM
 
 (defn- running-world []

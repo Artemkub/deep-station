@@ -339,6 +339,11 @@
   [player text]
   (line "ЧАТ" (str player ": " (one-line text))))
 
+(defn no-such-player-error
+  "ОШИБКА: игрок Ивану не найден."
+  [player]
+  (error (str "игрок " player " не найден.")))
+
 ;; ИГРА
 
 (defn victory
