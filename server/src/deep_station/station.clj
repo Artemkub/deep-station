@@ -87,6 +87,7 @@
   [:map
    [:flooding-per-tick non-negative?]
    [:pressure-loss-per-tick non-negative?]
+   [:pressure-recovery-per-tick non-negative?]
    [:integrity-loss-per-tick non-negative?]
    [:water-spread-per-tick non-negative?]
    [:pump-power non-negative?]
