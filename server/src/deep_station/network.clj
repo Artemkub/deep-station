@@ -127,7 +127,7 @@
       (if ok
         (let [conn (set-player! server conn player)]
           (send-line! conn (protocol/logged-in player (room-description server (:room ok)) resumed?))
-          (broadcast! server (protocol/player-joined player) :except (:id conn))
+          ((:publish server) server [(protocol/player-joined player)] (:id conn))
           conn)
         (do (send-line! conn (protocol/name-taken-error player)) conn)))))
 
@@ -140,7 +140,7 @@
                 conn))]
     (when-let [player (:player conn)]
       (world/disconnect! (:world server) player)
-      (broadcast! server (protocol/player-left player)))
+      ((:publish server) server [(protocol/player-left player)] nil))
     (await-for 1000 (:out conn))
     (.close ^Socket (:socket conn))))
 
@@ -195,17 +195,25 @@
 (defn- unknown-command [_server conn _text]
   (send-line! conn (protocol/unknown-command-error)))
 
+(defn- broadcast-lines [server lines except]
+  (doseq [line lines]
+    (broadcast! server line :except except)))
+
 (defn start-server!
   "Запускает TCP-сервер для мира `world`.
   Опции: `:port` (5555, 0 — любой свободный), `:start-room` (:control),
-  `:on-command` — `(f server conn текст)` для команд вошедшего игрока."
-  [world {:keys [port start-room on-command]
-          :or   {port 5555 start-room :control on-command unknown-command}}]
+  `:on-command` — `(f server conn текст)` для команд вошедшего игрока,
+  `:publish` — `(f server строки id-соединения-или-nil)` для событий о входе и
+  выходе игроков; по умолчанию — прямая рассылка."
+  [world {:keys [port start-room on-command publish]
+          :or   {port 5555 start-room :control on-command unknown-command
+                 publish broadcast-lines}}]
   (let [server {:world      world
                 :socket     (ServerSocket. port)
                 :registry   (ref {:next-id 1 :conns {}})
                 :start-room start-room
-                :on-command on-command}]
+                :on-command on-command
+                :publish    publish}]
     (start-thread! "abyss-accept" false #(accept-loop server))
     server))
 
