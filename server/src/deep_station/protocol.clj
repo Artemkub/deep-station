@@ -145,10 +145,20 @@
   [text]
   (line "ОТВЕТ" (one-line text)))
 
+(defn no-emergencies
+  "ОТВЕТ: действующих аварий нет."
+  []
+  (answer "действующих аварий нет."))
+
 (defn location
   "ОТВЕТ: вы в лаборатории."
   [room]
   (answer (str "вы " (:loc room) ".")))
+
+(defn player-location
+  "ОТВЕТ: Иван — в лаборатории (в сети). / ОТВЕТ: Робот — в коридоре (не в сети)."
+  [player room online?]
+  (answer (str player " — " (:loc room) " (" (if online? "в сети" "не в сети") ").")))
 
 (defn gate-answer
   "ОТВЕТ: шлюз коридор-лаборатория закрыт."
@@ -329,6 +339,11 @@
   [player text]
   (line "ЧАТ" (str player ": " (one-line text))))
 
+(defn no-such-player-error
+  "ОШИБКА: игрок Ивану не найден."
+  [player]
+  (error (str "игрок " player " не найден.")))
+
 ;; ИГРА
 
 (defn victory
@@ -346,3 +361,15 @@
                       :systems   "системы станции не поддерживаются"
                       :room-lost (str "потеряно помещение " (:name room)))
                     ".")))
+
+;; ПОМОЩЬ
+
+(defn help-header
+  "ОТВЕТ: доступные команды:"
+  []
+  (answer "доступные команды:"))
+
+(defn help-command
+  "ОТВЕТ: осмотри станцию — все помещения, шлюзы и местоположения"
+  [text]
+  (answer text))

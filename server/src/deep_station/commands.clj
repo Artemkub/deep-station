@@ -5,13 +5,17 @@
   от парсера → результат. Результат — карта:
 
   - `:reply`  — строка протокола для автора команды;
-  - `:events` — строки протокола для остальных игроков;
+  - `:events` — строки протокола для остальных игроков либо карты
+    `{:line строка :to игрок}` для адресной доставки;
   - `:state`  — новое состояние, если команда его меняет.
 
   При ошибке в результате только `:reply` со строкой `ОШИБКА:`, состояние не
   меняется. `execute` — мультиметод по `:action`: новые команды (осмотр, чат)
   добавляются своими методами в своих пространствах имён."
-  (:require [deep-station.protocol :as protocol]
+  (:require [clojure.string :as str]
+            [deep-station.inspect :as inspect]
+            [deep-station.parser :as parser]
+            [deep-station.protocol :as protocol]
             [deep-station.station :as station]
             [deep-station.world :as world]))
 
@@ -192,6 +196,59 @@
         (done state
               (protocol/energy-answer amount target (room config id))
               (protocol/energy-transferred player amount target (room config id)))))))
+
+;; Осмотр
+
+(defn- lines-reply
+  "Ответ из нескольких строк протокола: строки соединяются переводом строки."
+  [lines]
+  {:reply (str/join protocol/line-end lines)})
+
+(defmethod execute :inspect-station [config state _player _action]
+  (lines-reply (inspect/station-lines config state)))
+
+(defmethod execute :inspect-room [config state player {:keys [room]}]
+  (lines-reply (inspect/room-lines config state player room)))
+
+(defmethod execute :resources [_config state _player _action]
+  (lines-reply (inspect/resources-lines state)))
+
+(defmethod execute :emergencies [config state _player _action]
+  (lines-reply (inspect/emergency-lines config state)))
+
+(defmethod execute :help [_config _state _player _action]
+  (lines-reply (inspect/help-lines)))
+
+;; Чат
+
+(defn- normalize-name
+  "Имя для сравнения: нижний регистр, «ё» → «е», основа слова."
+  [s]
+  (parser/stem (str/replace (str/lower-case s) "ё" "е")))
+
+(defn- chat-recipient
+  "Имя игрока из адресата команды «скажи <имя> …» или nil, если такого
+  игрока нет. Адресат приходит в падеже («Ивану», «Петру»), поэтому
+  сравниваются основы слов."
+  [state to]
+  (when (string? to)
+    (let [target (normalize-name to)]
+      (some (fn [player]
+              (when (= target (normalize-name player))
+                player))
+            (keys (:players state))))))
+
+(defmethod execute :say [_config state player {:keys [to text]}]
+  (let [line (protocol/chat player text)]
+    (cond
+      (= :all to)
+      (done state line line)
+
+      (nil? (chat-recipient state to))
+      (error (protocol/no-such-player-error to))
+
+      :else
+      (done state line {:line line :to (chat-recipient state to)}))))
 
 ;; Вход для сервера
 

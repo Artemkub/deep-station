@@ -17,21 +17,31 @@
   []
   (agent 0 :error-mode :continue))
 
-(defn- deliver-lines [delivered server lines except]
-  (doseq [conn  (network/players-online server)
-          :when (not= except (:id conn))
-          line  lines]
-    (network/send-line! conn line))
+(defn- deliver-lines
+  "Доставляет строки `lines`: если задан `to` — только игроку `to`, иначе
+  всем вошедшим игрокам, кроме соединения с id `except`."
+  [delivered server lines except to]
+  (if to
+    (doseq [line lines]
+      (network/send-to-player! server to line))
+    (doseq [conn  (network/players-online server)
+            :when (not= except (:id conn))
+            line  lines]
+      (network/send-line! conn line)))
   (inc delivered))
 
 (defn publish!
-  "Ставит строки `lines` в очередь рассылки всем вошедшим игрокам, кроме
-  соединения с id `except` (автора команды)."
+  "Ставит строки `lines` в очередь рассылки.
+
+  По умолчанию — всем вошедшим игрокам, кроме соединения с id `except`
+  (автора команды). Если передан `:to` — только игроку с этим именем."
   ([bus server lines]
    (publish! bus server lines nil))
   ([bus server lines except]
+   (publish! bus server lines except nil))
+  ([bus server lines except to]
    (when (seq lines)
-     (send-off bus deliver-lines server lines except))
+     (send-off bus deliver-lines server lines except to))
    nil))
 
 (defn tick-lines
