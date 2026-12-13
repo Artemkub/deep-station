@@ -1,5 +1,6 @@
 (ns deep-station.commands-test
-  (:require [clojure.test :refer [deftest is testing]]
+  (:require [clojure.string :as str]
+            [clojure.test :refer [deftest is testing]]
             [deep-station.commands :as cmd]
             [deep-station.station :as station]
             [deep-station.world :as world]))
@@ -186,9 +187,9 @@
       (let [before (world/snapshot w)]
         (cmd/run w "Иван" {:action :move :room :control})
         (is (= before (world/snapshot w)))))
-    (testing "команды осмотра и чата пока не поддерживаются"
-      (is (= {:reply "ОШИБКА: команда пока не поддерживается."}
-             (cmd/run w "Иван" {:action :inspect-station}))))
+    (testing "команды осмотра поддерживаются"
+      (is (str/starts-with? (:reply (cmd/run w "Иван" {:action :inspect-station}))
+                            "ЦЕНТР УПРАВЛЕНИЯ:")))
     (testing "после конца игры команды не выполняются"
       (world/set-status! w :lost)
       (is (= {:reply "ОШИБКА: игра окончена."}
