@@ -75,7 +75,7 @@
 (deftest step-emergencies-test
   (testing "без вероятности аварий такт их не создаёт"
     (let [w (world-with-chance 0)]
-      (is (= {:tick 1 :emergencies []} (sim/step! w)))))
+      (is (= {:tick 1 :emergencies []} (select-keys (sim/step! w) [:tick :emergencies])))))
   (testing "авария такта регистрируется с новым id и применяется к станции"
     (let [w (world-with-chance 100)
           {[e] :emergencies} (sim/step! w)

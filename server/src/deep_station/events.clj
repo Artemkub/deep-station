@@ -1,0 +1,53 @@
+(ns deep-station.events
+  "Рассылка событий всем игрокам.
+
+  Все события проходят через одну шину — agent. Agent выполняет действия по
+  очереди, поэтому все игроки получают события в одном и том же порядке, даже
+  если команды и такты выполняются параллельно.
+
+  Публиковать можно и внутри транзакции: отправка в agent из `dosync`
+  откладывается до коммита, а при перезапуске транзакции отменяется. Так
+  изменение состояния и уведомление о нём не расходятся."
+  (:require [deep-station.network :as network]
+            [deep-station.protocol :as protocol]
+            [deep-station.station :as station]))
+
+(defn create-bus
+  "Новая шина. Состояние agent — число доставленных пачек событий."
+  []
+  (agent 0 :error-mode :continue))
+
+(defn- deliver-lines [delivered server lines except]
+  (doseq [conn  (network/players-online server)
+          :when (not= except (:id conn))
+          line  lines]
+    (network/send-line! conn line))
+  (inc delivered))
+
+(defn publish!
+  "Ставит строки `lines` в очередь рассылки всем вошедшим игрокам, кроме
+  соединения с id `except` (автора команды)."
+  ([bus server lines]
+   (publish! bus server lines nil))
+  ([bus server lines except]
+   (when (seq lines)
+     (send-off bus deliver-lines server lines except))
+   nil))
+
+(defn tick-lines
+  "Строки после такта по результату `simulation/step!`: новые аварии, затем
+  состояние изменившихся помещений (по id), затем ресурсы, если изменились."
+  [config {:keys [emergencies rooms resources]}]
+  (let [room (fn [id] (station/room-by-id config id))]
+    (concat
+     (for [e emergencies]
+       (protocol/emergency (assoc e :room (room (:room e)))))
+     (for [[id state] (sort-by key rooms)]
+       (protocol/room-status (merge (room id) state)))
+     (when resources
+       [(protocol/resources resources)]))))
+
+(defn publish-tick!
+  "Рассылает итоги такта всем игрокам."
+  [bus server result]
+  (publish! bus server (tick-lines (get-in server [:world :config]) result)))
