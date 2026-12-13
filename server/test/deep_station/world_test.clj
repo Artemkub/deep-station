@@ -56,8 +56,14 @@
 
 (deftest players-test
   (let [w (new-world)]
-    (is (= {:ok {:room :control}} (world/join! w "Иван" :control)))
+    (is (= {:ok {:room :control :online? true} :resumed? false} (world/join! w "Иван" :control)))
     (is (= :name-taken (get-in (world/join! w "Иван" :corridor) [:error :reason])))
+    (testing "после отключения игрок возвращается туда, где был"
+      (dosync (alter (:players w) assoc-in ["Иван" :room] :laboratory))
+      (world/disconnect! w "Иван")
+      (is (false? (get-in (world/snapshot w) [:players "Иван" :online?])))
+      (is (= {:ok {:room :laboratory :online? true} :resumed? true}
+             (world/join! w "Иван" :control))))
     (world/join! w "ABYSS-ROBOT" :control)
     (is (= #{"Иван" "ABYSS-ROBOT"} (set (keys (:players (world/snapshot w))))))
     (world/leave! w "Иван")
