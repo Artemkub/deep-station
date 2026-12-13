@@ -120,6 +120,24 @@
   [player room on?]
   (event (str player " " (if on? "включил" "выключил") " насос " (:loc room))))
 
+(def ^:private system-names
+  {:pump "насос" :generator "генератор" :life-support "жизнеобеспечение"})
+
+(defn system-repaired
+  "СОБЫТИЕ: Иван починил насос в машинном отделении."
+  [player system room]
+  (event (str player " починил " (lookup system-names system) " " (:loc room))))
+
+(defn- energy-target [target room]
+  (case target
+    :pump         (str "насос " (:loc room))
+    :life-support "жизнеобеспечение"))
+
+(defn energy-transferred
+  "СОБЫТИЕ: Иван направил 20 энергии на насос в лаборатории."
+  [player amount target room]
+  (event (str player " направил " amount " энергии на " (energy-target target room))))
+
 ;; ОТВЕТ
 
 (defn answer
@@ -131,6 +149,36 @@
   "ОТВЕТ: вы в лаборатории."
   [room]
   (answer (str "вы " (:loc room) ".")))
+
+(defn gate-answer
+  "ОТВЕТ: шлюз коридор-лаборатория закрыт."
+  [a b state]
+  (answer (str "шлюз " (gate-name a b) " " (lookup gate-states state) ".")))
+
+(defn repaired-answer
+  "ОТВЕТ: утечка в лаборатории устранена. / ОТВЕТ: насос в лаборатории починен."
+  [kind room]
+  (answer (str (case kind
+                 :leak         "утечка"
+                 :pump         "насос"
+                 :generator    "генератор"
+                 :life-support "жизнеобеспечение")
+               " " (:loc room) " "
+               (case kind
+                 :leak         "устранена"
+                 :life-support "починено"
+                 "починен")
+               ".")))
+
+(defn pump-answer
+  "ОТВЕТ: насос в лаборатории включен."
+  [room on?]
+  (answer (str "насос " (:loc room) " " (if on? "включен" "выключен") ".")))
+
+(defn energy-answer
+  "ОТВЕТ: 20 энергии направлено на насос в лаборатории."
+  [amount target room]
+  (answer (str amount " энергии направлено на " (energy-target target room) ".")))
 
 (defn welcome
   "ОТВЕТ: станция ABYSS-9 на связи. Введите имя."
@@ -167,6 +215,72 @@
   "ОШИБКА: вы не в лаборатории."
   [room]
   (error (str "вы не " (:loc room) ".")))
+
+(defn no-passage-error
+  "ОШИБКА: перехода центр управления-лаборатория нет."
+  [a b]
+  (error (str "перехода " (gate-name a b) " нет.")))
+
+(defn gate-blocked-error
+  "ОШИБКА: шлюз коридор-лаборатория недоступен."
+  [a b]
+  (error (str "шлюз " (gate-name a b) " недоступен.")))
+
+(defn gate-already-error
+  "ОШИБКА: шлюз коридор-лаборатория уже закрыт."
+  [a b state]
+  (error (str "шлюз " (gate-name a b) " уже " (lookup gate-states state) ".")))
+
+(defn already-here-error
+  "ОШИБКА: вы уже в лаборатории."
+  [room]
+  (error (str "вы уже " (:loc room) ".")))
+
+(defn room-unavailable-error
+  "ОШИБКА: лаборатория недоступна: сильное затопление."
+  [room]
+  (error (str (:name room) " недоступна: сильное затопление.")))
+
+(defn nothing-to-repair-error
+  "ОШИБКА: нечего ремонтировать в лаборатории."
+  [room]
+  (error (str "нечего ремонтировать " (:loc room) ".")))
+
+(defn no-leak-error
+  "ОШИБКА: утечки в лаборатории нет."
+  [room]
+  (error (str "утечки " (:loc room) " нет.")))
+
+(defn system-ok-error
+  "ОШИБКА: насос в лаборатории исправен."
+  [system room]
+  (error (str (lookup system-names system) " " (:loc room) " "
+              (if (= :life-support system) "исправно" "исправен") ".")))
+
+(defn pump-broken-error
+  "ОШИБКА: насос в лаборатории сломан."
+  [room]
+  (error (str "насос " (:loc room) " сломан.")))
+
+(defn pump-already-error
+  "ОШИБКА: насос в лаборатории уже включен."
+  [room on?]
+  (error (str "насос " (:loc room) " уже " (if on? "включен" "выключен") ".")))
+
+(defn energy-target-error
+  "ОШИБКА: энергию можно направить только на насос или жизнеобеспечение."
+  []
+  (error "энергию можно направить только на насос или жизнеобеспечение."))
+
+(defn game-over-error
+  "ОШИБКА: игра окончена."
+  []
+  (error "игра окончена."))
+
+(defn unsupported-command-error
+  "ОШИБКА: команда пока не поддерживается."
+  []
+  (error "команда пока не поддерживается."))
 
 (defn name-taken-error
   "ОШИБКА: имя Иван уже занято."
