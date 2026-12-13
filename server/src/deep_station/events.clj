@@ -36,9 +36,8 @@
 
 (defn tick-lines
   "Строки после такта по результату `simulation/step!`: новые аварии, затем
-  состояние изменившихся помещений (по id), затем ресурсы, если изменились,
-  затем итог игры, если она закончилась."
-  [config {:keys [emergencies rooms resources game-over]}]
+  состояние изменившихся помещений (по id), затем ресурсы, если изменились."
+  [config {:keys [emergencies rooms resources]}]
   (let [room (fn [id] (station/room-by-id config id))]
     (concat
      (for [e emergencies]
@@ -46,13 +45,7 @@
      (for [[id state] (sort-by key rooms)]
        (protocol/room-status (merge (room id) state)))
      (when resources
-       [(protocol/resources resources)])
-     (when game-over
-       [(case (:status game-over)
-          :won (protocol/victory)
-          :lost (protocol/defeat
-                 (cond-> {:reason (:reason game-over)}
-                   (:room game-over) (assoc :room (room (:room game-over))))))]))))
+       [(protocol/resources resources)]))))
 
 (defn publish-tick!
   "Рассылает итоги такта всем игрокам."
