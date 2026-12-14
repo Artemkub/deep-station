@@ -27,7 +27,6 @@
 %   apply_answer/1          — обновить по ответу сервера
 
 :- module(bot_knowledge, [
-    bot_name/1,
     reset_kb/0,
     update_from_line/1,
     update_from_message/1,
