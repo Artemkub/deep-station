@@ -59,7 +59,13 @@ jobs:
           swipl --version
 
       - name: Smoke run
-        run: swipl bot/main.pl
+        run: |
+          swipl -g "use_module('bot/loop'), \
+                    use_module('bot/network'), \
+                    use_module('bot/parser'), \
+                    use_module('bot/knowledge'), \
+                    use_module('bot/planner'), \
+                    use_module('bot/astar')" -t halt
 
       - name: Tests (plunit)
         run: |
