@@ -23,16 +23,25 @@
 % Имя робота в игре.
 bot_name('ABYSS-ROBOT').
 
+% Таймаут чтения строки из сокета (секунды). Нужен, чтобы цикл робота
+% (bot/loop.pl: drain/0) не блокировался навсегда, когда сервер молчит:
+% по истечении таймаута read_line/2 завершается неудачей, и цикл
+% переходит к выбору следующего действия.
+read_timeout(0.5).
+
 % tcp_connect(+Host, +Port, -Connection)
 %
 % Открывает TCP-соединение с сервером. Connection — пара потоков
-% (Read, Write), настроенная на UTF-8.
+% (Read, Write), настроенная на UTF-8. Поток чтения получает таймаут
+% read_timeout/1, чтобы чтение не блокировало автономный цикл.
 tcp_connect(Host, Port, Connection) :-
     Address = Host:Port,
     socket_tcp_connect(Address, StreamPair, [nodelay(true), bypass_proxy(true)]),
     stream_pair(StreamPair, Read, Write),
     set_stream(Read, encoding(utf8)),
     set_stream(Write, encoding(utf8)),
+    read_timeout(Timeout),
+    set_stream(Read, timeout(Timeout)),
     Connection = connection(StreamPair, Read, Write).
 
 % close_connection(+Connection)
