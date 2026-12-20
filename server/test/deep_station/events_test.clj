@@ -22,20 +22,7 @@
                                :resources   {:oxygen 100 :energy 98 :generator :ok
                                              :life-support :working}}))))
   (testing "ничего не изменилось — строк нет"
-    (is (empty? (events/tick-lines config {:tick 4 :emergencies [] :rooms {} :resources nil}))))
-  (testing "итог игры добавляется последней строкой"
-    (is (= ["ИГРА: победа."]
-           (events/tick-lines config {:tick 5 :emergencies [] :rooms {}
-                                      :resources nil :game-over {:status :won}})))
-    (is (= ["ИГРА: поражение: кислород исчерпан."]
-           (events/tick-lines config {:tick 5 :emergencies [] :rooms {}
-                                      :resources nil
-                                      :game-over {:status :lost :reason :oxygen}})))
-    (is (= ["ИГРА: поражение: потеряно помещение лаборатория."]
-           (events/tick-lines config {:tick 5 :emergencies [] :rooms {}
-                                      :resources nil
-                                      :game-over {:status :lost :reason :room-lost
-                                                  :room :laboratory}})))))
+    (is (empty? (events/tick-lines config {:tick 4 :emergencies [] :rooms {} :resources nil})))))
 
 (deftest publish-in-transaction-test
   (testing "публикация из отменённой транзакции не уходит"

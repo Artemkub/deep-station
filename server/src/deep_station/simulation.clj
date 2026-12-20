@@ -5,7 +5,6 @@
   `(tick-state состояние rates)` → новое состояние. `step!` применяет такт к
   STM-состоянию одной транзакцией, `start!` запускает такты по таймеру."
   (:require [deep-station.emergencies :as emergencies]
-            [deep-station.game :as game]
             [deep-station.world :as world])
   (:import (java.util.concurrent Executors ScheduledExecutorService TimeUnit)))
 
@@ -107,62 +106,38 @@
     [state nil]))
 
 (defn step!
-  "Выполняет один такт одной транзакцией, если игра идёт: развитие станции,
-  возможная новая авария и проверка условий победы/поражения. Возвращает nil,
-  если игра не в статусе :running, иначе
+  "Выполняет один такт одной транзакцией, если игра идёт: развитие станции и,
+  возможно, новая авария. Возвращает nil, если игра не в статусе :running, иначе
 
       {:tick        номер
        :emergencies [новые аварии]
        :rooms       {id состояние} — только изменившиеся помещения
-       :resources   новые ресурсы или nil, если не изменились
-       :game-over   {:status :won} или {:status :lost :reason ...} при окончании}"
+       :resources   новые ресурсы или nil, если не изменились}"
   [world]
-  (let [{:keys [rates simulation thresholds]} (:config world)]
+  (let [{:keys [rates simulation]} (:config world)]
     (dosync
      (let [clock (ensure (:clock world))]
        (when (= :running (:status clock))
          (let [tick  (inc (:tick clock))
-               state {:rooms       (update-vals (:rooms world) deref)
-                      :gates       (update-vals (:gates world) ensure)
-                      :resources   @(:resources world)
-                      :emergencies @(:emergencies world)}
+               state {:rooms     (update-vals (:rooms world) deref)
+                      :gates     (update-vals (:gates world) ensure)
+                      :resources @(:resources world)}
                [new emergency] (roll-emergency (tick-state state rates)
                                                (:seed simulation) tick
-                                               (:emergency-chance-per-tick rates))
-               new (if emergency
-                     (assoc new :emergencies
-                            (world/add-emergency (:emergencies state) emergency))
-                     new)
-               outcome (game/evaluate (assoc new :victory-ticks (:victory-ticks clock))
-                                      thresholds)
-               game-over (when (#{:won :lost} (:status outcome))
-                           (cond-> {:status (:status outcome)}
-                             (:reason outcome) (assoc :reason (:reason outcome))
-                             (:room outcome) (assoc :room (:room outcome))))
-               next-status (:status outcome)]
+                                               (:emergency-chance-per-tick rates))]
            (doseq [[id r] (:rooms world)]
              (write-if-changed! r (get-in state [:rooms id]) (get-in new [:rooms id])))
            (write-if-changed! (:resources world) (:resources state) (:resources new))
-           (when emergency
-             (write-if-changed! (:emergencies world)
-                                (:emergencies state)
-                                (:emergencies new)))
-           (alter (:clock world) assoc
-                  :tick tick
-                  :status next-status
-                  :victory-ticks (:victory-ticks outcome))
-           (cond-> {:tick        tick
-                    :emergencies (if emergency
-                                   [(get (:emergencies new)
-                                         (reduce max (keys (:emergencies new))))]
-                                   [])
-                    :rooms       (into {}
-                                       (remove (fn [[id room]]
-                                                 (= room (get-in state [:rooms id]))))
-                                       (:rooms new))
-                    :resources   (when (not= (:resources new) (:resources state))
-                                   (:resources new))}
-             game-over (assoc :game-over game-over))))))))
+           (alter (:clock world) assoc :tick tick)
+           {:tick        tick
+            :emergencies (if emergency
+                           (let [all (alter (:emergencies world) world/add-emergency emergency)]
+                             [(get all (reduce max (keys all)))])
+                           [])
+            :rooms       (into {} (remove (fn [[id room]] (= room (get-in state [:rooms id]))))
+                               (:rooms new))
+            :resources   (when (not= (:resources new) (:resources state))
+                           (:resources new))}))))))
 
 ;; Таймер
 

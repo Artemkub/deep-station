@@ -131,11 +131,7 @@
 
 (deftest step-with-concurrent-commands-test
   (testing "такты и параллельные изменения игроков не теряют друг друга"
-    (let [config (-> (station/load-config)
-                     (assoc-in [:simulation :initial-emergencies] [])
-                     (assoc-in [:thresholds :victory-ticks] Long/MAX_VALUE)
-                     (assoc-in [:rates :emergency-chance-per-tick] 0))
-          w      (world/create-world config)]
+    (let [w (world/create-world (station/load-config))]
       (world/set-status! w :running)
       (let [ticks   (future (dotimes [_ 200] (sim/step! w)))
             players (doall (for [_ (range 4)]
