@@ -9,6 +9,16 @@
             [deep-station.station :as station]
             [deep-station.world :as world]))
 
+(defn- publish-events!
+  "Рассылает события команды: строки — всем, кроме автора; карты
+  `{:line строка :to игрок}` — только адресату."
+  [bus server events except]
+  (let [broadcast (filter string? events)
+        targeted  (filter map? events)]
+    (events/publish! bus server broadcast except)
+    (doseq [{:keys [line to]} targeted]
+      (events/publish! bus server [line] except to))))
+
 (defn command-handler
   "Обработчик команд вошедшего игрока: разбор, выполнение одной транзакцией,
   ответ — автору, события — остальным через шину `bus`. Всё отправляется после
@@ -22,7 +32,7 @@
         :unknown    (network/send-line! conn (protocol/unknown-command-error (:hint action)))
         (let [{:keys [reply events]} (commands/run w (:player conn) action)]
           (network/send-line! conn reply)
-          (events/publish! bus server events (:id conn)))))))
+          (publish-events! bus server events (:id conn)))))))
 
 (defn start!
   "Запускает сервер и такты симуляции. Возвращает `{:server :scheduler :bus}`."

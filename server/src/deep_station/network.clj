@@ -103,6 +103,13 @@
           :when (not= except (:id conn))]
     (send-line! conn line)))
 
+(defn send-to-player!
+  "Отправляет строку только игроку `player` (если он в сети)."
+  [server player line]
+  (doseq [conn (players-online server)
+          :when (= player (:player conn))]
+    (send-line! conn line)))
+
 (defn- register! [server ^Socket socket]
   (dosync
    (let [id   (:next-id @(:registry server))
