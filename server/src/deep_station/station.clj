@@ -95,7 +95,8 @@
    [:oxygen-consumption-per-tick non-negative?]
    [:oxygen-production-per-tick non-negative?]
    [:energy-consumption-per-tick non-negative?]
-   [:energy-production-per-tick non-negative?]])
+   [:energy-production-per-tick non-negative?]
+   [:emergency-chance-per-tick percent?]])
 
 (def Emergency
   [:map

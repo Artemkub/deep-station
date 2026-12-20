@@ -117,7 +117,8 @@
   :oxygen-consumption-per-tick 1
   :oxygen-production-per-tick 2
   :energy-consumption-per-tick 1
-  :energy-production-per-tick 3}
+  :energy-production-per-tick 3
+  :emergency-chance-per-tick 5}
 
  :simulation
  {:tick-interval-ms 5000

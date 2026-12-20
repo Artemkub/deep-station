@@ -11,7 +11,8 @@
   Атомы не используются. Логика изменений — чистые функции над обычными
   данными, STM-обёртки только применяют их в `dosync`. Сетевые операции
   внутри транзакций не выполняются: транзакция может перезапуститься."
-  (:require [deep-station.station :as station]))
+  (:require [deep-station.emergencies :as emergencies]
+            [deep-station.station :as station]))
 
 ;; Чистые функции
 
@@ -44,15 +45,20 @@
 ;; Создание
 
 (defn create-world
-  "Создаёт состояние станции из проверенной конфигурации `station/load-config`."
+  "Создаёт состояние станции из проверенной конфигурации `station/load-config`.
+  Стартовые аварии из конфигурации сразу применяются к помещениям и ресурсам."
   [config]
-  (let [{:keys [initial-rooms gates initial-resources simulation]} config]
+  (let [{:keys [initial-rooms gates initial-resources simulation]} config
+        initial (:initial-emergencies simulation)
+        {:keys [rooms resources]} (reduce emergencies/apply-emergency
+                                          {:rooms initial-rooms :resources initial-resources}
+                                          initial)]
     {:config      config
-     :rooms       (update-vals initial-rooms ref)
+     :rooms       (update-vals rooms ref)
      :gates       (into {} (map (juxt :id ref)) gates)
-     :resources   (ref initial-resources)
+     :resources   (ref resources)
      :players     (ref {})
-     :emergencies (ref (reduce add-emergency {} (:initial-emergencies simulation)))
+     :emergencies (ref (reduce add-emergency {} initial))
      :clock       (ref {:tick   (:start-ticks simulation)
                         :status (if (:start-paused? simulation) :paused :running)})}))
 
