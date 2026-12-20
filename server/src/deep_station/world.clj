@@ -129,15 +129,34 @@
      result)))
 
 (defn join!
-  "Добавляет игрока в помещение `room`. Возвращает `{:ok игрок}` или `{:error …}`."
+  "Подключает игрока. Новый игрок появляется в помещении `room`; игрок, который
+  отключился раньше, возвращается туда, где был. Имя, под которым кто-то сейчас
+  в сети, занято. Возвращает `{:ok игрок :resumed? bool}` или `{:error …}`."
   [world player room]
   (room-ref world room)
   (dosync
-   (if (contains? @(:players world) player)
-     {:error {:reason :name-taken :player player}}
-     (let [entry {:room room}]
-       (alter (:players world) assoc player entry)
-       {:ok entry}))))
+   (let [existing (get @(:players world) player)]
+     (cond
+       (:online? existing)
+       {:error {:reason :name-taken :player player}}
+
+       existing
+       (let [entry (assoc existing :online? true)]
+         (alter (:players world) assoc player entry)
+         {:ok entry :resumed? true})
+
+       :else
+       (let [entry {:room room :online? true}]
+         (alter (:players world) assoc player entry)
+         {:ok entry :resumed? false})))))
+
+(defn disconnect!
+  "Отмечает игрока как отключённого. Он остаётся на станции в своём помещении."
+  [world player]
+  (dosync
+   (when (contains? @(:players world) player)
+     (alter (:players world) assoc-in [player :online?] false)))
+  nil)
 
 (defn leave!
   "Убирает игрока со станции."
