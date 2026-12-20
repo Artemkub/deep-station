@@ -1,0 +1,185 @@
+(ns deep-station.protocol
+  "Строки протокола «сервер → клиент».
+
+  Формат строки: `ТИП: текст`. Одна строка — одно сообщение, перевод строки
+  (`line-end`) добавляет сетевой слой. Все функции чистые: данные → строка.
+
+  Помещение передаётся картой с названиями в нужных формах:
+  `{:name \"лаборатория\" :loc \"в лаборатории\" :to \"в лабораторию\"}`
+  — `:name` для перечислений, `:loc` — «где», `:to` — «куда»."
+  (:require [clojure.string :as str]))
+
+(def line-end "\r\n")
+
+(def ^:private danger-levels
+  {:low "низкий" :medium "средний" :high "высокий" :critical "критический"})
+
+(def ^:private emergency-kinds
+  {:leak                 "утечка"
+   :pump-failure         "поломка насоса"
+   :generator-failure    "поломка генератора"
+   :life-support-failure "поломка жизнеобеспечения"})
+
+(def ^:private pump-states {:on "включен" :off "выключен" :broken "сломан"})
+
+(def ^:private gate-states {:open "открыт" :closed "закрыт" :blocked "недоступен"})
+
+(def ^:private generator-states {:ok "исправен" :broken "сломан"})
+
+(def ^:private life-support-states {:working "работает" :broken "сломано"})
+
+(defn- lookup
+  "Слово протокола для значения `v`; неизвестное значение — ошибка в коде сервера."
+  [words v]
+  (or (get words v)
+      (throw (ex-info "Неизвестное значение протокола" {:value v :allowed (keys words)}))))
+
+(defn- one-line
+  "Свободный текст не должен ломать построчный протокол."
+  [text]
+  (str/trim (str/replace (str text) #"[\r\n]+" " ")))
+
+(defn- line [type text]
+  (str type ": " text))
+
+(defn- fields [pairs]
+  (str/join ", " (map (fn [[k v]] (str k "=" v)) pairs)))
+
+(defn gate-name
+  "Шлюз между помещениями `a` и `b`: «лаборатория-коридор»."
+  [a b]
+  (str (:name a) "-" (:name b)))
+
+;; АВАРИЯ
+
+(defn emergency
+  "АВАРИЯ: обнаружена утечка в лаборатории. Уровень опасности: критический."
+  [{:keys [kind room level]}]
+  (line "АВАРИЯ" (str "обнаружена " (lookup emergency-kinds kind) " " (:loc room)
+                      ". Уровень опасности: " (lookup danger-levels level) ".")))
+
+;; Состояние
+
+(defn room-status
+  "ЛАБОРАТОРИЯ: давление=72, затопление=25, целостность=81, утечка=обнаружена, насос=выключен"
+  [{:keys [name pressure flooding integrity leak? pump]}]
+  (line (str/upper-case name)
+        (fields [["давление" pressure]
+                 ["затопление" flooding]
+                 ["целостность" integrity]
+                 ["утечка" (if leak? "обнаружена" "нет")]
+                 ["насос" (lookup pump-states pump)]])))
+
+(defn resources
+  "РЕСУРСЫ: кислород=80, энергия=45, генератор=исправен, жизнеобеспечение=работает"
+  [{:keys [oxygen energy generator life-support]}]
+  (line "РЕСУРСЫ"
+        (fields [["кислород" oxygen]
+                 ["энергия" energy]
+                 ["генератор" (lookup generator-states generator)]
+                 ["жизнеобеспечение" (lookup life-support-states life-support)]])))
+
+(defn gate
+  "ШЛЮЗ: лаборатория-коридор=закрыт"
+  [a b state]
+  (line "ШЛЮЗ" (str (gate-name a b) "=" (lookup gate-states state))))
+
+;; СОБЫТИЕ
+
+(defn- event [text]
+  (line "СОБЫТИЕ" (str text ".")))
+
+(defn player-joined
+  "СОБЫТИЕ: Иван подключился."
+  [player]
+  (event (str player " подключился")))
+
+(defn player-left
+  "СОБЫТИЕ: Иван отключился."
+  [player]
+  (event (str player " отключился")))
+
+(defn player-moved
+  "СОБЫТИЕ: Иван перешёл в лабораторию."
+  [player room]
+  (event (str player " перешёл " (:to room))))
+
+(defn gate-changed
+  "СОБЫТИЕ: Иван закрыл шлюз лаборатория-коридор."
+  [player a b state]
+  (event (str player " " (lookup {:open "открыл" :closed "закрыл"} state)
+              " шлюз " (gate-name a b))))
+
+(defn leak-repaired
+  "СОБЫТИЕ: Иван устранил утечку в лаборатории."
+  [player room]
+  (event (str player " устранил утечку " (:loc room))))
+
+(defn pump-switched
+  "СОБЫТИЕ: Иван включил насос в машинном отделении."
+  [player room on?]
+  (event (str player " " (if on? "включил" "выключил") " насос " (:loc room))))
+
+;; ОТВЕТ
+
+(defn answer
+  "ОТВЕТ: произвольный текст ответа на команду."
+  [text]
+  (line "ОТВЕТ" (one-line text)))
+
+(defn location
+  "ОТВЕТ: вы в лаборатории."
+  [room]
+  (answer (str "вы " (:loc room) ".")))
+
+;; ОШИБКА
+
+(defn error
+  "ОШИБКА: произвольный текст ошибки."
+  [text]
+  (line "ОШИБКА" (one-line text)))
+
+(defn gate-closed-error
+  "ОШИБКА: шлюз лаборатория-коридор закрыт."
+  [a b]
+  (error (str "шлюз " (gate-name a b) " закрыт.")))
+
+(defn not-in-room-error
+  "ОШИБКА: вы не в лаборатории."
+  [room]
+  (error (str "вы не " (:loc room) ".")))
+
+(defn not-enough-energy-error
+  "ОШИБКА: недостаточно энергии."
+  []
+  (error "недостаточно энергии."))
+
+(defn unknown-command-error
+  "ОШИБКА: команда не распознана. Наберите «помощь»."
+  []
+  (error "команда не распознана. Наберите «помощь»."))
+
+;; ЧАТ
+
+(defn chat
+  "ЧАТ: Иван: робот, почини утечку в лаборатории"
+  [player text]
+  (line "ЧАТ" (str player ": " (one-line text))))
+
+;; ИГРА
+
+(defn victory
+  "ИГРА: победа."
+  []
+  (line "ИГРА" "победа."))
+
+(defn defeat
+  "ИГРА: поражение: кислород исчерпан.
+  `reason` — :oxygen, :systems или :room-lost (тогда нужен `room`)."
+  [{:keys [reason room]}]
+  (line "ИГРА" (str "поражение: "
+                    (case reason
+                      :oxygen    "кислород исчерпан"
+                      :systems   "системы станции не поддерживаются"
+                      :room-lost (str "потеряно помещение " (:name room)))
+                    ".")))
