@@ -109,6 +109,7 @@
  :rates
  {:flooding-per-tick 4
   :pressure-loss-per-tick 3
+  :pressure-recovery-per-tick 2
   :integrity-loss-per-tick 2
   :water-spread-per-tick 2
   :pump-power 5
