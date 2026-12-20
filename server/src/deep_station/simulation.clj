@@ -107,8 +107,12 @@
 
 (defn step!
   "Выполняет один такт одной транзакцией, если игра идёт: развитие станции и,
-  возможно, новая авария. Возвращает `{:tick номер :emergencies [новые аварии]}`
-  или nil, если игра не в статусе :running."
+  возможно, новая авария. Возвращает nil, если игра не в статусе :running, иначе
+
+      {:tick        номер
+       :emergencies [новые аварии]
+       :rooms       {id состояние} — только изменившиеся помещения
+       :resources   новые ресурсы или nil, если не изменились}"
   [world]
   (let [{:keys [rates simulation]} (:config world)]
     (dosync
@@ -129,7 +133,11 @@
             :emergencies (if emergency
                            (let [all (alter (:emergencies world) world/add-emergency emergency)]
                              [(get all (reduce max (keys all)))])
-                           [])}))))))
+                           [])
+            :rooms       (into {} (remove (fn [[id room]] (= room (get-in state [:rooms id]))))
+                               (:rooms new))
+            :resources   (when (not= (:resources new) (:resources state))
+                           (:resources new))}))))))
 
 ;; Таймер
 
