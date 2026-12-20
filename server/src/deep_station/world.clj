@@ -84,6 +84,39 @@
     :players     @(:players world)
     :emergencies @(:emergencies world)}))
 
+(defn- write-if-changed!
+  "Изменённое значение записывается. Неизменённое защищается `ensure`: решение
+  принималось с учётом него, и параллельное изменение должно перезапустить
+  транзакцию."
+  [r old new]
+  (if (= old new) (ensure r) (ref-set r new)))
+
+(defn transact!
+  "Применяет чистую функцию `(f состояние)` к состоянию станции одной транзакцией.
+
+  `состояние` — карта `{:status :rooms :gates :resources :players :emergencies}`.
+  `f` возвращает карту результата; если в ней есть `:state`, изменённые части
+  записываются в ref. Возвращается результат без `:state`.
+  `f` может выполниться несколько раз при перезапуске транзакции, поэтому
+  должна быть без побочных эффектов."
+  [world f]
+  (dosync
+   (let [clock  (ensure (:clock world))
+         state  {:status      (:status clock)
+                 :rooms       (update-vals (:rooms world) deref)
+                 :gates       (update-vals (:gates world) deref)
+                 :resources   @(:resources world)
+                 :players     @(:players world)
+                 :emergencies @(:emergencies world)}
+         result (f state)]
+     (when-let [new (:state result)]
+       (doseq [k [:rooms :gates]
+               [id r] (get world k)]
+         (write-if-changed! r (get-in state [k id]) (get-in new [k id])))
+       (doseq [k [:resources :players :emergencies]]
+         (write-if-changed! (get world k) (get state k) (get new k))))
+     (dissoc result :state))))
+
 (defn ensure-gate
   "Состояние шлюза, защищённое `ensure` до конца текущей транзакции.
 
