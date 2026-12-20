@@ -90,24 +90,31 @@
       (try (test) (finally (net/stop-server! *server*))))))
 
 (deftest login-test
+  ;; Оба клиента живут до конца теста и закрываются явно: на JDK 13+ сокет,
+  ;; на который нет ссылок, закрывает сборщик мусора, и сервер разослал бы
+  ;; «отключился» посреди теста.
   (let [server *server*
-        ivan   (connect server)]
-    (is (= "ОТВЕТ: станция ABYSS-9 на связи. Введите имя." (read-ln ivan)))
-    (send-ln ivan "два слова")
-    (is (= (protocol/invalid-name-error) (read-ln ivan)))
-    (send-ln ivan "Иван")
-    (is (= "ОТВЕТ: вы вошли как Иван. Вы в центре управления." (read-ln ivan)))
-    (testing "другие видят подключение, занятое имя не даётся"
-      (let [other (connect server)]
+        ivan   (connect server)
+        other  (connect server)]
+    (try
+      (is (= "ОТВЕТ: станция ABYSS-9 на связи. Введите имя." (read-ln ivan)))
+      (send-ln ivan "два слова")
+      (is (= (protocol/invalid-name-error) (read-ln ivan)))
+      (send-ln ivan "Иван")
+      (is (= "ОТВЕТ: вы вошли как Иван. Вы в центре управления." (read-ln ivan)))
+      (testing "другие видят подключение, занятое имя не даётся"
         (read-ln other)
         (send-ln other "Иван")
         (is (= "ОШИБКА: имя Иван уже занято." (read-ln other)))
         (send-ln other "Пётр")
         (is (= "ОТВЕТ: вы вошли как Пётр. Вы в центре управления." (read-ln other)))
-        (is (= "СОБЫТИЕ: Пётр подключился." (read-ln ivan)))))
-    (testing "команды вошедшего игрока уходят в обработчик"
-      (send-ln ivan "осмотри станцию")
-      (is (= "ОТВЕТ: принято: осмотри станцию" (read-ln ivan))))))
+        (is (= "СОБЫТИЕ: Пётр подключился." (read-ln ivan))))
+      (testing "команды вошедшего игрока уходят в обработчик"
+        (send-ln ivan "осмотри станцию")
+        (is (= "ОТВЕТ: принято: осмотри станцию" (read-ln ivan))))
+      (finally
+        (close ivan)
+        (close other)))))
 
 (deftest disconnect-and-resume-test
   (let [server *server*]
