@@ -11,7 +11,9 @@
   При ошибке в результате только `:reply` со строкой `ОШИБКА:`, состояние не
   меняется. `execute` — мультиметод по `:action`: новые команды (осмотр, чат)
   добавляются своими методами в своих пространствах имён."
-  (:require [deep-station.protocol :as protocol]
+  (:require [clojure.string :as str]
+            [deep-station.inspect :as inspect]
+            [deep-station.protocol :as protocol]
             [deep-station.station :as station]
             [deep-station.world :as world]))
 
@@ -192,6 +194,28 @@
         (done state
               (protocol/energy-answer amount target (room config id))
               (protocol/energy-transferred player amount target (room config id)))))))
+
+;; Осмотр
+
+(defn- lines-reply
+  "Ответ из нескольких строк протокола: строки соединяются переводом строки."
+  [lines]
+  {:reply (str/join protocol/line-end lines)})
+
+(defmethod execute :inspect-station [config state _player _action]
+  (lines-reply (inspect/station-lines config state)))
+
+(defmethod execute :inspect-room [config state player {:keys [room]}]
+  (lines-reply (inspect/room-lines config state player room)))
+
+(defmethod execute :resources [_config state _player _action]
+  (lines-reply (inspect/resources-lines state)))
+
+(defmethod execute :emergencies [config state _player _action]
+  (lines-reply (inspect/emergency-lines config state)))
+
+(defmethod execute :help [_config _state _player _action]
+  (lines-reply (inspect/help-lines)))
 
 ;; Вход для сервера
 
