@@ -26,5 +26,5 @@ cd server && clj -M:lint
 # бот
 swipl bot/main.pl
 # тесты бота
-swipl -g "consult('bot/tests/test_main.pl'), consult('bot/tests/test_network.pl'), consult('bot/tests/test_parser.pl'), consult('bot/tests/test_knowledge.pl'), consult('bot/tests/test_planner.pl'), run_tests" -t halt
+swipl -g "consult('bot/tests/test_main.pl'), consult('bot/tests/test_network.pl'), consult('bot/tests/test_parser.pl'), consult('bot/tests/test_knowledge.pl'), consult('bot/tests/test_planner.pl'), consult('bot/tests/test_astar.pl'), run_tests" -t halt
 ```
