@@ -1,0 +1,131 @@
+{:rooms
+ [{:id :control
+   :name "центр управления"
+   :loc "в центре управления"
+   :to "в центр управления"
+   :synonyms ["центр управления" "центр" "цпу"]}
+  {:id :corridor
+   :name "коридор"
+   :loc "в коридоре"
+   :to "в коридор"
+   :synonyms ["коридор"]}
+  {:id :reactor
+   :name "реакторная"
+   :loc "в реакторной"
+   :to "в реакторную"
+   :synonyms ["реакторная" "реактор"]}
+  {:id :life-support
+   :name "отсек жизнеобеспечения"
+   :loc "в отсеке жизнеобеспечения"
+   :to "в отсек жизнеобеспечения"
+   :synonyms ["отсек жизнеобеспечения" "жизнеобеспечение" "жизнеобеспечения"]}
+  {:id :laboratory
+   :name "лаборатория"
+   :loc "в лаборатории"
+   :to "в лабораторию"
+   :synonyms ["лаборатория" "лабораторию" "лаборатории"]}
+  {:id :medical
+   :name "медицинский отсек"
+   :loc "в медицинском отсеке"
+   :to "в медицинский отсек"
+   :synonyms ["медицинский отсек" "медотсек" "медицинский"]}
+  {:id :storage
+   :name "склад"
+   :loc "на складе"
+   :to "на склад"
+   :synonyms ["склад" "складе"]}
+  {:id :airlock
+   :name "шлюз"
+   :loc "в шлюзе"
+   :to "в шлюз"
+   :synonyms ["шлюз" "шлюзе"]}
+  {:id :engine
+   :name "машинное отделение"
+   :loc "в машинном отделении"
+   :to "в машинное отделение"
+   :synonyms ["машинное отделение" "машинное" "машинном отделении"]}]
+
+ :gates
+ [{:id :control-corridor
+   :a :control
+   :b :corridor
+   :state :open}
+  {:id :corridor-reactor
+   :a :corridor
+   :b :reactor
+   :state :open}
+  {:id :corridor-laboratory
+   :a :corridor
+   :b :laboratory
+   :state :open}
+  {:id :corridor-medical
+   :a :corridor
+   :b :medical
+   :state :open}
+  {:id :corridor-storage
+   :a :corridor
+   :b :storage
+   :state :open}
+  {:id :corridor-airlock
+   :a :corridor
+   :b :airlock
+   :state :open}
+  {:id :corridor-life-support
+   :a :corridor
+   :b :life-support
+   :state :open}
+  {:id :reactor-engine
+   :a :reactor
+   :b :engine
+   :state :open}]
+
+ :initial-rooms
+ {:control      {:pressure 100 :flooding 0 :integrity 100 :leak? false :pump :off}
+  :corridor     {:pressure 100 :flooding 0 :integrity 100 :leak? false :pump :off}
+  :reactor      {:pressure 100 :flooding 0 :integrity 100 :leak? false :pump :off}
+  :life-support {:pressure 100 :flooding 0 :integrity 100 :leak? false :pump :off}
+  :laboratory   {:pressure 100 :flooding 0 :integrity 100 :leak? false :pump :off}
+  :medical      {:pressure 100 :flooding 0 :integrity 100 :leak? false :pump :off}
+  :storage      {:pressure 100 :flooding 0 :integrity 100 :leak? false :pump :off}
+  :airlock      {:pressure 100 :flooding 0 :integrity 100 :leak? false :pump :off}
+  :engine       {:pressure 100 :flooding 0 :integrity 100 :leak? false :pump :off}}
+
+ :initial-resources
+ {:oxygen 100
+  :energy 100
+  :generator :ok
+  :life-support :working}
+
+ :thresholds
+ {:oxygen-critical 10
+  :pressure-critical 20
+  :flooding-critical 70
+  :integrity-critical 20
+  :safe-pressure 60
+  :safe-flooding 20
+  :safe-integrity 60
+  :victory-ticks 6}
+
+ :rates
+ {:flooding-per-tick 4
+  :pressure-loss-per-tick 3
+  :pressure-recovery-per-tick 2
+  :integrity-loss-per-tick 2
+  :water-spread-per-tick 2
+  :pump-power 5
+  :pump-drain-per-tick 8
+  :oxygen-consumption-per-tick 1
+  :oxygen-production-per-tick 2
+  :energy-consumption-per-tick 1
+  :energy-production-per-tick 3
+  :emergency-chance-per-tick 5}
+
+ :simulation
+ {:tick-interval-ms 5000
+  :seed 42
+  :start-ticks 0
+  :start-paused? true
+  :initial-emergencies
+  [{:kind :leak
+    :room :laboratory
+    :level :critical}]}}
