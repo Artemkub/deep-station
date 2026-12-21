@@ -27,6 +27,7 @@
 %   apply_answer/1          — обновить по ответу сервера
 
 :- module(bot_knowledge, [
+    bot_name/1,
     reset_kb/0,
     update_from_line/1,
     update_from_message/1,
@@ -54,6 +55,10 @@
     known_player_at/2,
     known_request/2
 ]).
+
+% Имя робота в игре. Совпадает с bot_network:bot_name/1; хранится здесь,
+% чтобы база знаний могла узнавать робота в строках «ОТВЕТ: <имя> — в ...».
+bot_name('ABYSS-ROBOT').
 
 :- use_module(library(lists)).
 
@@ -338,7 +343,11 @@ apply_answer(logged_in(_Player, Room, _Resumed)) :-
     set_robot_at(Room), !.
 apply_answer(player_location(Player, Room, _Online)) :-
     ensure_room(Room),
-    set_player_at(Player, Room), !.
+    set_player_at(Player, Room),
+    (   bot_name(Player)
+    ->  set_robot_at(Room)
+    ;   true
+    ), !.
 apply_answer(gate(A, B, State)) :-
     ensure_room(A),
     ensure_room(B),

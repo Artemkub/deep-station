@@ -25,6 +25,7 @@
 
 :- module(bot_loop, [
     run/0,
+    run/2,
     step/1,
     drain/0,
     decide/1,
@@ -329,16 +330,23 @@ step(Action) :-
 % завершается, чтобы внешний цикл переподключения мог перезапустить
 % робота.
 run :-
-    (   transport(_, _)
-    ->  run_loop
-    ;   run_network
-    ).
-
-% run_network/0 — цикл с сетевым транспортом.
-run_network :-
-    bot_network:bot_name(Name),
     default_host(Host),
     default_port(Port),
+    run(Host, Port).
+
+% run(+Host, +Port) — автономный цикл с явными адресом и портом сервера.
+%
+% Используется точкой входа bot/main.pl, чтобы параметры --host/--port
+% доходили до сетевого слоя.
+run(Host, Port) :-
+    (   transport(_, _)
+    ->  run_loop
+    ;   run_network(Host, Port)
+    ).
+
+% run_network(+Host, +Port) — цикл с сетевым транспортом.
+run_network(Host, Port) :-
+    bot_network:bot_name(Name),
     bot_network:connect_and_login(Host, Port, Name, user_output, Conn),
     assertz(connection(Conn)),
     catch(run_loop, _, true),

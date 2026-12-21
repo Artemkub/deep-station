@@ -1,7 +1,8 @@
 % Ремонтный робот Deep Station (SWI-Prolog).
 %
-% Точка входа: подключается к серверу как ABYSS-ROBOT, печатает все
-% входящие строки и переподключается при обрыве связи.
+% Точка входа: подключается к серверу как ABYSS-ROBOT и запускает
+% автономный цикл (bot/loop.pl): осмотр станции, выбор задачи,
+% маршрут через A*, выполнение команд и обработка результата.
 %
 % Запуск:
 %   swipl bot/main.pl
@@ -11,6 +12,7 @@
 
 :- use_module(library(optparse)).
 :- use_module(network).
+:- use_module(loop).
 
 :- initialization(main, main).
 
@@ -24,8 +26,7 @@ main :-
     opt_value(host, Args, Host, HostDefault),
     default_port(PortDefault),
     opt_value(port, Args, Port, PortDefault),
-    opt_value(pause, Args, Pause, 1),
-    bot_network:run_bot(Host, Port, [pause(Pause)]).
+    bot_loop:run(Host, Port).
 
 % opt_value(+Name, +Args, -Value, +Default)
 %

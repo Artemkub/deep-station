@@ -92,6 +92,13 @@ test(add_player_location_from_answer, [cleanup(reset_kb)]) :-
     known_room(laboratory),
     known_player_at('Иван', laboratory).
 
+test(add_robot_location_from_player_location_answer, [cleanup(reset_kb)]) :-
+    parse_line("ОТВЕТ: ABYSS-ROBOT — в центре управления (в сети).", Term),
+    update_from_line(Term),
+    known_room(control),
+    known_player_at('ABYSS-ROBOT', control),
+    known_robot_at(control).
+
 test(add_player_joined, [cleanup(reset_kb)]) :-
     parse_line("СОБЫТИЕ: Иван подключился.", Term),
     update_from_line(Term),
